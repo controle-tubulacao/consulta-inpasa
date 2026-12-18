@@ -1408,7 +1408,7 @@ else (typeof self !== 'undefined' ? self : this).MeshoptDecoder = MeshoptDecoder
 </script>
 <script>"use strict";
 /* pacotes p/NN.bin lidos aos pedacos; com senha, cada pedaco e AES-GCM e a chave sai da senha (PBKDF2) */
-const SITE={"v": "20261218100633", "s": "", "n": 0, "w": ""},EMB={I:null,K:null,u:{},
+const SITE={"v": "20261218102953", "s": "", "n": 0, "w": ""},EMB={I:null,K:null,u:{},
  async abre(b){return this.K?await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},this.K,b.slice(12)):b},
  async bytes(p){const s=this.I[p];if(!s)return null;const L=await Promise.all(s[0].map(e=>this.parte(p,e)));return L.length===1?L[0]:await new Blob(L).arrayBuffer()},
  async parte(p,e){const r=await NET(`p/${String(e[0]).padStart(2,"0")}.bin?v=${SITE.v}`,{headers:{Range:`bytes=${e[1]}-${e[1]+e[2]-1}`}});if(!r.ok)throw new Error(p+" "+r.status);let b=await r.arrayBuffer();if(r.status!==206)b=b.slice(e[1],e[1]+e[2]);return await this.abre(b)},
@@ -1457,6 +1457,7 @@ function card(x){
   const fl=daArea(FLUX[x.k],x)[0];
   const semNum=/\?/.test(x.t);
   return `<div class="card"><div class="top"><span class="tag">${esc(x.t)}</span></div>
+  ${x.via2?`<div class="obs">No fluxograma este equipamento é <b>${esc(x.via2)}</b>; na maquete o TAG é <b>${esc(x.t)}</b>.</div>`:""}
   ${x.via?`<div class="obs">Achado pelo número principal: você digitou <b>${esc(x.via)}</b>.</div>`:""}
   ${semNum?`<div class="obs">Esta peça está sem número na maquete.</div>`:""}
   <dl>${f("Tipo",TY[x.ty])}${f("Descrição",x.d)}${f("Área",ANM[x.a]||x.a)}${f("Linha",x.ln,1)}${f("Bitola",x.sz)}${f("Spec",x.sp)}${f("Item code",x.ic,1)}${f("Isométrico",x.iso,1)}${x.q>1?f("Peças na maquete",String(x.q)):""}${f("Arquivo no 3D",x.src)}</dl>
@@ -1479,12 +1480,13 @@ function fluxo(x){
 function fluxoDesenha(x){const e=fxDe(x);if(e)desenhaFx(e[1][0],e[1][1])}
 /* TAG que existe so no fluxograma (nao modelado na maquete): FX.f[chave] = [TAG como na folha, folha, caixa] */
 function soFluxo(q,raw){
-  const e=FX&&FX.f&&FX.f[q];if(!e)return false;const [t,f,b]=e;
+  const e=FX&&FX.f&&FX.f[q];if(!e)return false;const [t,f,b,mk,mesma]=e,x=mk&&R.find(r=>r.a+"|"+r.k===mk);
+  if(x&&mesma){pick({...x,via2:t});return true}   // mesmo equipamento, so o nome da folha e diferente (CC-002A = CC-230901A)
   $("#out").innerHTML=`<div class="card"><div class="top"><span class="tag">${esc(t)}</span></div>
-  <div class="obs">Este TAG está no fluxograma, mas <b>não foi modelado na maquete 3D</b>. Por isso não há peça para mostrar na maquete.</div>
+  <div class="obs">Este TAG está no fluxograma, mas <b>não foi modelado na maquete 3D</b>.${x?` Na maquete está destacado <b>${esc(x.t)}</b> (${esc((TY[x.ty]||"item").toLowerCase().replace(/s$/,""))}), o item modelado mais perto dele no fluxograma.`:" Não há item modelado perto dele na folha para mostrar na maquete."}</div>
   <h2>Fluxograma</h2><canvas id="fxc" class="fxc" width="760" height="470" role="img" aria-label="Trecho do fluxograma com o TAG marcado"></canvas>
-  <p class="m3tag">P&amp;ID ${esc(fxNm(f))} · ${fxLk(f,"abrir a folha inteira")}</p>${FX.d[f]&&FX.d[f][2]?`<p class="m3tag">${esc(FX.d[f][2])}</p>`:""}</div>`;
-  desenhaFx(f,[b]);return true}
+  <p class="m3tag">P&amp;ID ${esc(fxNm(f))} · ${fxLk(f,"abrir a folha inteira")}</p>${FX.d[f]&&FX.d[f][2]?`<p class="m3tag">${esc(FX.d[f][2])}</p>`:""}<p class="m3tag" id="m3line"></p></div>`;
+  desenhaFx(f,[b]);if(x){cur=x;foco(x);m3(`Na maquete: ${x.t}, perto de ${t} no fluxograma.`)}return true}
 function desenhaFx(f,bs){
   const c=$("#fxc");if(!c)return;const im=new Image();
   im.onload=()=>{if(!c.isConnected)return;const b=bs[0],W=1140,H=705,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,X=Math.max(0,Math.min(im.width-W,cx-W/2)),Y=Math.max(0,Math.min(im.height-H,cy-H/2)),k=c.width/W,g=c.getContext("2d");
