@@ -1408,7 +1408,7 @@ else (typeof self !== 'undefined' ? self : this).MeshoptDecoder = MeshoptDecoder
 </script>
 <script>"use strict";
 /* pacotes p/NN.bin lidos aos pedacos; com senha, cada pedaco e AES-GCM e a chave sai da senha (PBKDF2) */
-const SITE={"v": "20261217162203", "s": "", "n": 0, "w": ""},EMB={I:null,K:null,u:{},
+const SITE={"v": "20261218100633", "s": "", "n": 0, "w": ""},EMB={I:null,K:null,u:{},
  async abre(b){return this.K?await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},this.K,b.slice(12)):b},
  async bytes(p){const s=this.I[p];if(!s)return null;const L=await Promise.all(s[0].map(e=>this.parte(p,e)));return L.length===1?L[0]:await new Blob(L).arrayBuffer()},
  async parte(p,e){const r=await NET(`p/${String(e[0]).padStart(2,"0")}.bin?v=${SITE.v}`,{headers:{Range:`bytes=${e[1]}-${e[1]+e[2]-1}`}});if(!r.ok)throw new Error(p+" "+r.status);let b=await r.arrayBuffer();if(r.status!==206)b=b.slice(e[1],e[1]+e[2]);return await this.abre(b)},
@@ -1474,10 +1474,19 @@ function fluxo(x){
   const L=e.slice(1),p=L[0];
   return `<canvas id="fxc" class="fxc" width="760" height="470" role="img" aria-label="Trecho do fluxograma com o TAG marcado"></canvas>
   <p class="m3tag">P&amp;ID ${esc(fxNm(p[0]))} · ${fxLk(p[0],"abrir a folha inteira")}${L.length>1?" · também em "+L.slice(1).map(o=>fxLk(o[0])).join(", "):""}</p>
-  ${e[0]?`<div class="obs">Na folha o TAG desenhado é <b>${esc(e[0])}</b>.</div>`:""}${FX.d[p[0]]&&FX.d[p[0]][2]?`<p class="m3tag">${esc(FX.d[p[0]][2])}</p>`:""}${p[2]===3?'<div class="obs">Nesta folha o TAG aparece só como origem ou destino (vem de / vai para).</div>':""}${p[2]===0?'<div class="obs">A linha desta peça na maquete não foi encontrada nesta folha: conferir.</div>':""}${f2}`;
+  ${e[0]?`<div class="obs">Na folha o TAG desenhado é <b>${esc(e[0])}</b>.</div>`:""}${FX.d[p[0]]&&FX.d[p[0]][2]?`<p class="m3tag">${esc(FX.d[p[0]][2])}</p>`:""}${p[2]===3?'<div class="obs">Nesta folha o TAG aparece só como origem ou destino (vem de / vai para).</div>':""}${p[2]===0?'<div class="obs">A linha desta peça na maquete não foi encontrada nesta folha: conferir.</div>':""}${p[2]===4?'<div class="obs">Peça do pacote de osmose da Veolia. O fluxograma do fornecedor (VEOLIA-FLU-PRO-2310.B-001 e 002) não está no pacote; a marca mostra onde o pacote (34-RO-300) entra no fluxograma da Inpasa.</div>':""}${f2}`;
 }
-function fluxoDesenha(x){
-  const c=$("#fxc"),e=fxDe(x);if(!c||!e)return;const [f,bs]=e[1],im=new Image();
+function fluxoDesenha(x){const e=fxDe(x);if(e)desenhaFx(e[1][0],e[1][1])}
+/* TAG que existe so no fluxograma (nao modelado na maquete): FX.f[chave] = [TAG como na folha, folha, caixa] */
+function soFluxo(q,raw){
+  const e=FX&&FX.f&&FX.f[q];if(!e)return false;const [t,f,b]=e;
+  $("#out").innerHTML=`<div class="card"><div class="top"><span class="tag">${esc(t)}</span></div>
+  <div class="obs">Este TAG está no fluxograma, mas <b>não foi modelado na maquete 3D</b>. Por isso não há peça para mostrar na maquete.</div>
+  <h2>Fluxograma</h2><canvas id="fxc" class="fxc" width="760" height="470" role="img" aria-label="Trecho do fluxograma com o TAG marcado"></canvas>
+  <p class="m3tag">P&amp;ID ${esc(fxNm(f))} · ${fxLk(f,"abrir a folha inteira")}</p>${FX.d[f]&&FX.d[f][2]?`<p class="m3tag">${esc(FX.d[f][2])}</p>`:""}</div>`;
+  desenhaFx(f,[b]);return true}
+function desenhaFx(f,bs){
+  const c=$("#fxc");if(!c)return;const im=new Image();
   im.onload=()=>{if(!c.isConnected)return;const b=bs[0],W=1140,H=705,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,X=Math.max(0,Math.min(im.width-W,cx-W/2)),Y=Math.max(0,Math.min(im.height-H,cy-H/2)),k=c.width/W,g=c.getContext("2d");
     g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,X,Y,W,H,0,0,c.width,c.height);
     bs.forEach(q=>{const x0=(q[0]-X)*k,y0=(q[1]-Y)*k,w=(q[2]-q[0])*k,h=(q[3]-q[1])*k;g.beginPath();g.ellipse(x0+w/2,y0+h/2,w/2+8,h/2+8,0,0,7);g.fillStyle="rgba(245,194,66,.38)";g.fill();g.lineWidth=3.5;g.strokeStyle="#E0592B";g.stroke()})};
@@ -1492,6 +1501,7 @@ function run(){
   if(!q){out.innerHTML='<div class="empty">Digite um TAG, uma linha ou um item code para ver o status.</div>';return}
   let hit=R.filter(x=>x.k===q);if(hit.length===1)return pick(hit[0]);
   let L=hit.length?hit:R.filter(x=>x.k.startsWith(q));
+  if(!L.length&&soFluxo(q,raw))return;
   if(!L.length&&/\d/.test(q)){const b=base(raw);L=R.filter(x=>x.b===b).map(x=>({...x,via:raw.toUpperCase()}))}
   if(!L.length&&q.length>2)L=R.filter(x=>x.kc&&x.kc.startsWith(q));
   if(!L.length&&q.length>3)L=R.filter(x=>x.k.includes(q)||x.kl.includes(q));
